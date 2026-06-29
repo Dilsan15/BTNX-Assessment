@@ -1,0 +1,119 @@
+@page "/update-profile/{id:int}"
+@inject NavigationManager NavigationManager
+@inject IHttpClientFactory HttpClientFactory
+@inject ISnackbar Snackbar
+
+<PageTitle>Update Profile</PageTitle>
+
+@if (isLoading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (person == null)
+{
+    <MudAlert Severity="Severity.Error">
+        Profile not found. <MudLink Href="/create-profile">Create a new profile</MudLink>
+    </MudAlert>
+}
+else
+{
+    <MudCard Elevation="2" Class="mx-auto" Style="max-width: 600px;">
+        <MudCardContent>
+            <MudText Typo="Typo.h5" Class="mb-4">Update Profile</MudText>
+
+            <EditForm Model="person" OnValidSubmit="HandleUpdateProfile">
+                <DataAnnotationsValidator />
+
+                <MudStack Spacing="3">
+                    <MudTextField Value="@person.Id.ToString()" Label="ID" Variant="Variant.Outlined" ReadOnly="true" Disabled="true" />
+                    <MudTextField @bind-Value="person.FirstName" For="@(() => person.FirstName)"
+                                  Label="First Name" Variant="Variant.Outlined" />
+                    <MudTextField @bind-Value="person.LastName" For="@(() => person.LastName)"
+                                  Label="Last Name" Variant="Variant.Outlined" />
+                    <MudTextField @bind-Value="person.Email" For="@(() => person.Email)"
+                                  Label="Email Address" Variant="Variant.Outlined" InputType="InputType.Email" />
+                    <MudTextField @bind-Value="person.PhoneNumber" For="@(() => person.PhoneNumber)"
+                                  Label="Phone Number" Variant="Variant.Outlined" InputType="InputType.Telephone" />
+
+                    <MudStack Row="true" Spacing="2" Class="mt-2">
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="isSubmitting">
+                            @(isSubmitting ? "Updating..." : "Update Profile")
+                        </MudButton>
+                        <MudButton Href="/" Variant="Variant.Outlined" Color="Color.Default">Cancel</MudButton>
+                    </MudStack>
+                </MudStack>
+            </EditForm>
+        </MudCardContent>
+    </MudCard>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Person? person;
+    private bool isLoading = true;
+    private bool isSubmitting;
+
+    private HttpClient CreateApiClient()
+    {
+        var client = HttpClientFactory.CreateClient("Api");
+        client.BaseAddress = new Uri(NavigationManager.BaseUri);
+        return client;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        isLoading = true;
+        try
+        {
+            var client = CreateApiClient();
+            var response = await client.GetAsync($"api/people/{Id}");
+            if (response.IsSuccessStatusCode)
+            {
+                person = await response.Content.ReadFromJsonAsync<Person>();
+            }
+        }
+        catch
+        {
+            person = null;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task HandleUpdateProfile()
+    {
+        if (person == null)
+            return;
+
+        isSubmitting = true;
+
+        try
+        {
+            var client = CreateApiClient();
+            var response = await client.PutAsJsonAsync($"api/people/{Id}", person);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Profile updated successfully!", Severity.Success);
+                NavigationManager.NavigateTo("/");
+                return;
+            }
+            else
+            {
+                Snackbar.Add("Couldn't update the profile. Please try again.", Severity.Error);
+            }
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Something went wrong while saving. Please try again.", Severity.Error);
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

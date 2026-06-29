@@ -1,0 +1,73 @@
+@page "/create-profile"
+@inject NavigationManager NavigationManager
+@inject IHttpClientFactory HttpClientFactory
+@inject ISnackbar Snackbar
+
+<PageTitle>Create Profile</PageTitle>
+
+<MudCard Elevation="2" Class="mx-auto" Style="max-width: 600px;">
+    <MudCardContent>
+        <MudText Typo="Typo.h5" Class="mb-4">Create Profile</MudText>
+
+        <EditForm Model="newPerson" OnValidSubmit="HandleCreateProfile">
+            <DataAnnotationsValidator />
+
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="newPerson.FirstName" For="@(() => newPerson.FirstName)"
+                              Label="First Name" Variant="Variant.Outlined" />
+                <MudTextField @bind-Value="newPerson.LastName" For="@(() => newPerson.LastName)"
+                              Label="Last Name" Variant="Variant.Outlined" />
+                <MudTextField @bind-Value="newPerson.Email" For="@(() => newPerson.Email)"
+                              Label="Email Address" Variant="Variant.Outlined" InputType="InputType.Email" />
+                <MudTextField @bind-Value="newPerson.PhoneNumber" For="@(() => newPerson.PhoneNumber)"
+                              Label="Phone Number" Variant="Variant.Outlined" InputType="InputType.Telephone" />
+
+                <MudStack Row="true" Spacing="2" Class="mt-2">
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="isSubmitting">
+                        @(isSubmitting ? "Creating..." : "Create Profile")
+                    </MudButton>
+                    <MudButton Href="/" Variant="Variant.Outlined" Color="Color.Default">Cancel</MudButton>
+                </MudStack>
+            </MudStack>
+        </EditForm>
+    </MudCardContent>
+</MudCard>
+
+@code {
+    private Person newPerson = new();
+    private bool isSubmitting;
+
+    private async Task HandleCreateProfile()
+    {
+        isSubmitting = true;
+
+        try
+        {
+            var client = HttpClientFactory.CreateClient("Api");
+            client.BaseAddress = new Uri(NavigationManager.BaseUri);
+
+            var response = await client.PostAsJsonAsync("api/people", newPerson);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var createdPerson = await response.Content.ReadFromJsonAsync<Person>();
+                if (createdPerson is not null)
+                {
+                    Snackbar.Add($"Profile created successfully! ID: {createdPerson.Id}", Severity.Success);
+                    NavigationManager.NavigateTo("/");
+                    return;
+                }
+            }
+
+            Snackbar.Add("Couldn't create the profile. Please try again.", Severity.Error);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Something went wrong while saving. Please try again.", Severity.Error);
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

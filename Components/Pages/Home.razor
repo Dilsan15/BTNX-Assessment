@@ -1,0 +1,71 @@
+@page "/"
+@inject NavigationManager NavigationManager
+@inject IHttpClientFactory HttpClientFactory
+
+<PageTitle>Profiles</PageTitle>
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudText Typo="Typo.h4">Profiles</MudText>
+    <MudButton Href="/create-profile" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd">
+        Create Profile
+    </MudButton>
+</MudStack>
+
+@if (isLoading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (people is null || people.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">
+        No profiles yet. <MudLink Href="/create-profile">Create the first one</MudLink>.
+    </MudAlert>
+}
+else
+{
+    <MudTable Items="people" Hover="true" Striped="true" Elevation="1">
+        <HeaderContent>
+            <MudTh>ID</MudTh>
+            <MudTh>First Name</MudTh>
+            <MudTh>Last Name</MudTh>
+            <MudTh>Email</MudTh>
+            <MudTh>Phone Number</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="ID">@context.Id</MudTd>
+            <MudTd DataLabel="First Name">@context.FirstName</MudTd>
+            <MudTd DataLabel="Last Name">@context.LastName</MudTd>
+            <MudTd DataLabel="Email">@context.Email</MudTd>
+            <MudTd DataLabel="Phone Number">@context.PhoneNumber</MudTd>
+            <MudTd>
+                <MudButton Href="@($"/update-profile/{context.Id}")" Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit">
+                    Edit
+                </MudButton>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private List<Person>? people;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var client = HttpClientFactory.CreateClient("Api");
+            client.BaseAddress = new Uri(NavigationManager.BaseUri);
+            people = await client.GetFromJsonAsync<List<Person>>("api/people");
+        }
+        catch
+        {
+            people = new List<Person>();
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
